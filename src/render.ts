@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { GroupItem, Segment, TabItem } from './types';
 
 export interface WindowView {
@@ -68,9 +69,10 @@ function renderTab(tab: TabItem): HTMLElement {
   favicon.loading = 'lazy';
 
   const badges: (Node | null)[] = [];
-  if (tab.pinned) badges.push(el('span', { className: 'badge pin', html: ICONS.pin, title: 'ピン留め' }));
-  if (tab.muted) badges.push(el('span', { className: 'badge muted', html: ICONS.muted, title: 'ミュート中' }));
-  else if (tab.audible) badges.push(el('span', { className: 'badge audible', html: ICONS.audible, title: '再生中' }));
+  if (tab.pinned) badges.push(el('span', { className: 'badge pin', html: ICONS.pin, title: t('pinned') }));
+  if (tab.muted) badges.push(el('span', { className: 'badge muted', html: ICONS.muted, title: t('muted') }));
+  else if (tab.audible)
+    badges.push(el('span', { className: 'badge audible', html: ICONS.audible, title: t('playing') }));
 
   const row = el(
     'div',
@@ -81,9 +83,9 @@ function renderTab(tab: TabItem): HTMLElement {
     },
     [
       favicon,
-      el('span', { className: 'title', text: tab.title || tab.url || '(無題)' }),
+      el('span', { className: 'title', text: tab.title || tab.url || t('untitled') }),
       ...badges,
-      el('button', { className: 'close', html: ICONS.close, title: 'タブを閉じる' }),
+      el('button', { className: 'close', html: ICONS.close, title: t('closeTab') }),
     ],
   );
   row.draggable = true;
@@ -104,12 +106,12 @@ function renderSegment(seg: Segment, vm: ViewModel): HTMLElement {
     'div',
     {
       className: 'group-header',
-      title: collapsed ? 'クリックでグループを展開' : 'クリックでグループを折りたたむ',
+      title: t(collapsed ? 'expandGroup' : 'collapseGroup'),
       dataset: { groupId: String(seg.groupId), collapsed: String(collapsed) },
     },
     [
       el('span', { className: 'chevron', html: ICONS.chevron }),
-      el('span', { className: 'group-title', text: group?.title || '名前のないグループ' }),
+      el('span', { className: 'group-title', text: group?.title || t('unnamedGroup') }),
       el('span', { className: 'count', text: String(seg.tabs.length) }),
     ],
   );
@@ -131,13 +133,13 @@ function renderWindow(win: WindowView, vm: ViewModel): HTMLElement {
     'div',
     {
       className: 'window-header',
-      title: win.collapsed ? 'クリックで展開' : 'クリックで折りたたむ',
+      title: t(win.collapsed ? 'expandWindow' : 'collapseWindow'),
       dataset: { windowId: String(win.id) },
     },
     [
       el('span', { className: 'chevron', html: ICONS.chevron }),
-      el('span', { className: 'window-name', text: `ウィンドウ ${win.number}` }),
-      win.isCurrent ? el('span', { className: 'tag', text: 'このウィンドウ' }) : null,
+      el('span', { className: 'window-name', text: t('windowName', win.number) }),
+      win.isCurrent ? el('span', { className: 'tag', text: t('thisWindow') }) : null,
       el('span', { className: 'window-sub', text: win.activeTitle }),
       el('span', { className: 'count', text: countText }),
     ],
@@ -168,9 +170,7 @@ export function renderList(container: HTMLElement, vm: ViewModel): void {
 
   const visible = vm.searching ? vm.windows.filter((w) => w.segments.length > 0) : vm.windows;
   if (visible.length === 0) {
-    container.replaceChildren(
-      el('p', { className: 'empty', text: vm.searching ? '一致するタブはありません' : 'タブがありません' }),
-    );
+    container.replaceChildren(el('p', { className: 'empty', text: t(vm.searching ? 'noMatches' : 'noTabs') }));
     return;
   }
 

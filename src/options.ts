@@ -14,6 +14,9 @@ import {
   type Appearance,
 } from './appearance';
 import { byId } from './dom';
+import { localizePage, t } from './i18n';
+
+localizePage();
 
 let current: Appearance = { ...DEFAULT_APPEARANCE };
 
@@ -57,24 +60,24 @@ async function update(change: Partial<Appearance>): Promise<void> {
   const next = { ...current, ...change };
   sync(next);
   await saveAppearance(next);
-  savedEl.textContent = '保存しました';
+  savedEl.textContent = t('saved');
   clearTimeout(savedTimer);
   savedTimer = setTimeout(() => (savedEl.textContent = ''), 1500);
 }
 
-radioGroup(byId('theme', HTMLElement), 'theme', THEME_MODES, (key) => THEME_LABELS[key]);
+radioGroup(byId('theme', HTMLElement), 'theme', THEME_MODES, (key) => t(THEME_LABELS[key]));
 radioGroup(
   byId('accent', HTMLElement),
   'accent',
   ACCENT_KEYS,
-  (key) => ACCENTS[key].label,
+  (key) => t(ACCENTS[key].label),
   (label, key) => {
     const { light, dark } = ACCENTS[key];
     label.style.setProperty('--swatch', `light-dark(${light}, ${dark})`);
-    label.title = ACCENTS[key].label;
+    label.title = t(ACCENTS[key].label);
   },
 );
-radioGroup(byId('density', HTMLElement), 'density', DENSITIES, (key) => DENSITY_LABELS[key]);
+radioGroup(byId('density', HTMLElement), 'density', DENSITIES, (key) => t(DENSITY_LABELS[key]));
 
 byId('reset', HTMLButtonElement).addEventListener('click', () => void update({ ...DEFAULT_APPEARANCE }));
 

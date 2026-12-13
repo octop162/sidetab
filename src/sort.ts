@@ -1,6 +1,7 @@
 import { NO_GROUP, type Move, type Segment, type SortKey, type TabItem } from './types';
 
-const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
+// The default locale follows the browser's UI language.
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /** Hostname without a leading "www.", or '' when the URL cannot be parsed. */
 export function hostnameOf(url: string): string {

@@ -1,6 +1,6 @@
 # sidetab
 
-Chrome のサイドパネルに、すべてのウィンドウのタブをまとめて表示・並べ替えする拡張機能です。Chrome 123 以上で動きます。
+Chrome のサイドパネルに、すべてのウィンドウのタブをまとめて表示・並べ替えする拡張機能です。Chrome 123 以上で動きます。表示は英語と日本語に対応しています（Chrome の表示言語に従い、それ以外の言語では英語）。
 
 ## できること
 
@@ -64,3 +64,5 @@ npm run check      # 型チェック・lint・整形チェック・テストを�
 | `src/selection.ts`                    | 複数選択の状態                                       |
 | `src/appearance.ts` / `src/theme.css` | テーマ設定の保存・適用と、共通の色・サイズ定義       |
 | `options.html` / `src/options.ts`     | 設定ページ                                           |
+| `public/_locales/*/messages.json`     | 表示文字列の翻訳（en / ja）                          |
+| `src/i18n.ts`                         | 翻訳の取得（`t` / `tn`）と HTML の翻訳               |

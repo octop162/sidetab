@@ -1,5 +1,7 @@
 /** Look-and-feel settings, shared by the side panel and the options page. */
 
+import type { MessageKey } from './i18n';
+
 export const THEME_MODES = ['system', 'light', 'dark'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 
@@ -9,15 +11,15 @@ export type Density = (typeof DENSITIES)[number];
 export const ACCENT_KEYS = ['blue', 'teal', 'green', 'orange', 'red', 'pink', 'purple', 'grey'] as const;
 export type AccentKey = (typeof ACCENT_KEYS)[number];
 
-export const ACCENTS: Record<AccentKey, { label: string; light: string; dark: string }> = {
-  blue: { label: '青', light: '#1a73e8', dark: '#8ab4f8' },
-  teal: { label: '青緑', light: '#007b83', dark: '#78d9ec' },
-  green: { label: '緑', light: '#188038', dark: '#81c995' },
-  orange: { label: 'オレンジ', light: '#c26401', dark: '#fcad70' },
-  red: { label: '赤', light: '#c5221f', dark: '#f28b82' },
-  pink: { label: 'ピンク', light: '#b80672', dark: '#ff8bcb' },
-  purple: { label: '紫', light: '#8430ce', dark: '#c58af9' },
-  grey: { label: 'グレー', light: '#5f6368', dark: '#bdc1c6' },
+export const ACCENTS: Record<AccentKey, { label: MessageKey; light: string; dark: string }> = {
+  blue: { label: 'colorBlue', light: '#1a73e8', dark: '#8ab4f8' },
+  teal: { label: 'colorTeal', light: '#007b83', dark: '#78d9ec' },
+  green: { label: 'colorGreen', light: '#188038', dark: '#81c995' },
+  orange: { label: 'colorOrange', light: '#c26401', dark: '#fcad70' },
+  red: { label: 'colorRed', light: '#c5221f', dark: '#f28b82' },
+  pink: { label: 'colorPink', light: '#b80672', dark: '#ff8bcb' },
+  purple: { label: 'colorPurple', light: '#8430ce', dark: '#c58af9' },
+  grey: { label: 'colorGrey', light: '#5f6368', dark: '#bdc1c6' },
 };
 
 export interface Appearance {
@@ -30,12 +32,12 @@ export const APPEARANCE_KEYS = ['theme', 'accent', 'density'] as const satisfies
 
 export const DEFAULT_APPEARANCE: Readonly<Appearance> = { theme: 'system', accent: 'blue', density: 'normal' };
 
-export const THEME_LABELS: Record<ThemeMode, string> = {
-  system: 'システムに合わせる',
-  light: 'ライト',
-  dark: 'ダーク',
+export const THEME_LABELS: Record<ThemeMode, MessageKey> = {
+  system: 'themeSystem',
+  light: 'themeLight',
+  dark: 'themeDark',
 };
-export const DENSITY_LABELS: Record<Density, string> = { normal: '標準', compact: 'コンパクト' };
+export const DENSITY_LABELS: Record<Density, MessageKey> = { normal: 'densityNormal', compact: 'densityCompact' };
 
 const STORAGE_KEY = 'appearance';
 

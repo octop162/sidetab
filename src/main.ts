@@ -19,20 +19,23 @@ import { openMenu, type MenuEntry } from './contextmenu';
 import { setupDnd } from './dnd';
 import { renderList, type ViewModel, type WindowView } from './render';
 import { byId } from './dom';
+import { localizePage, t, tn, type MessageKey } from './i18n';
 import { Selection } from './selection';
 import { filterSegments, segmentTabs, sortSegments } from './sort';
 import { fetchSnapshot, subscribe } from './store';
 import { NO_GROUP, SORT_KEYS, type GroupColor, type GroupItem, type Snapshot, type SortKey } from './types';
 
-const SORT_LABELS: Record<SortKey, string> = {
-  index: 'タブ順',
-  title: 'タイトル',
-  domain: 'ドメイン',
-  lastAccessed: '最近使った順',
+const SORT_LABELS: Record<SortKey, MessageKey> = {
+  index: 'sortIndex',
+  title: 'sortTitle',
+  domain: 'sortDomain',
+  lastAccessed: 'sortLastAccessed',
 };
 
 const STORAGE_SORT_KEY = 'sortKey';
 const STORAGE_COLLAPSED = 'collapsedWindows';
+
+localizePage();
 
 const tabRowOf = (target: EventTarget | null): HTMLElement | null =>
   target instanceof Element ? target.closest<HTMLElement>('.tab') : null;
@@ -98,7 +101,7 @@ function showStatus(message: string, isError = false): void {
 function run(action: () => Promise<void>): void {
   action().catch((err: unknown) => {
     console.error('sidetab:', err);
-    showStatus(`操作に失敗しました: ${err instanceof Error ? err.message : String(err)}`, true);
+    showStatus(t('actionFailed', err instanceof Error ? err.message : String(err)), true);
   });
 }
 
@@ -114,7 +117,7 @@ function buildViewModel(snapshot: Snapshot): ViewModel {
       isCurrent: win.id === state.currentWindowId,
       // Searching opens every window so that matches are visible.
       collapsed: state.collapsed.has(win.id) && !searching,
-      activeTitle: win.tabs.find((t) => t.active)?.title ?? '',
+      activeTitle: win.tabs.find((tab) => tab.active)?.title ?? '',
       totalCount: win.tabs.length,
       segments,
     };
@@ -139,7 +142,7 @@ function render(): void {
   renderList(listEl, vm);
 
   // Tabs that closed or that the search hides drop out of the selection.
-  state.order = vm.windows.flatMap((w) => w.segments.flatMap((seg) => seg.tabs.map((t) => t.id)));
+  state.order = vm.windows.flatMap((w) => w.segments.flatMap((seg) => seg.tabs.map((tab) => tab.id)));
   state.selection.prune(new Set(state.order));
   applySelection();
 
@@ -152,7 +155,7 @@ function render(): void {
   }
 
   const tabCount = state.snapshot.windows.reduce((n, w) => n + w.tabs.length, 0);
-  summaryEl.textContent = `${state.snapshot.windows.length} ウィンドウ · ${tabCount} タブ`;
+  summaryEl.textContent = `${tn('windowCount', state.snapshot.windows.length)} · ${tn('tabCount', tabCount)}`;
   sortEl.value = state.sortKey;
   applyEl.disabled = state.sortKey === 'index';
 
@@ -216,7 +219,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 for (const key of SORT_KEYS) {
   const option = document.createElement('option');
   option.value = key;
-  option.textContent = SORT_LABELS[key];
+  option.textContent = t(SORT_LABELS[key]);
   sortEl.append(option);
 }
 
@@ -250,9 +253,7 @@ function hideConfirm(): void {
 
 applyEl.addEventListener('click', () => {
   if (state.sortKey === 'index') return;
-  confirmTextEl.textContent =
-    `表示中の並び（${SORT_LABELS[state.sortKey]}）を、すべてのウィンドウの実際のタブ順に反映します。` +
-    'ピン留めとタブグループの中で並べ替えます。元には戻せません。';
+  confirmTextEl.textContent = t('applyConfirmText', t(SORT_LABELS[state.sortKey]));
   confirmEl.hidden = false;
   confirmOkEl.focus();
 });
@@ -268,7 +269,7 @@ confirmOkEl.addEventListener('click', () => {
   run(async () => {
     await applySortToTabStrip(key);
     setSortKey('index');
-    showStatus(`タブバーを「${SORT_LABELS[key]}」で並べ替えました`);
+    showStatus(t('appliedSort', t(SORT_LABELS[key])));
   });
 });
 
@@ -289,7 +290,7 @@ function applySelection(): void {
   const count = state.selection.size;
   selectionBarEl.hidden = count === 0;
   summaryEl.hidden = count > 0;
-  selectionCountEl.textContent = `${count} 件選択中`;
+  selectionCountEl.textContent = t('selectedCount', count);
 }
 
 /** The selected tabs, or the focused row when nothing is selected. */
@@ -320,11 +321,11 @@ function closeTargets(row: HTMLElement | null): void {
 function copyTargets(row: HTMLElement | null): void {
   const ids = targetIds(row);
   if (ids.length === 0 || !state.snapshot) return;
-  const urlOf = new Map(state.snapshot.windows.flatMap((w) => w.tabs.map((t) => [t.id, t.url] as const)));
+  const urlOf = new Map(state.snapshot.windows.flatMap((w) => w.tabs.map((tab) => [tab.id, tab.url] as const)));
   const urls = ids.map((id) => urlOf.get(id)).filter((url): url is string => !!url);
   run(async () => {
     await navigator.clipboard.writeText(urls.join('\n'));
-    showStatus(`${urls.length} 件の URL をコピーしました`);
+    showStatus(tn('urlsCopied', urls.length));
   });
 }
 
@@ -374,7 +375,7 @@ listEl.addEventListener('click', (event) => {
 function buildTabMenu(tabIds: readonly number[], windowId: number, row: HTMLElement): MenuEntry[] {
   const snapshot = state.snapshot;
   if (!snapshot) return [];
-  const groupOfTab = new Map(snapshot.windows.flatMap((w) => w.tabs.map((t) => [t.id, t.groupId] as const)));
+  const groupOfTab = new Map(snapshot.windows.flatMap((w) => w.tabs.map((tab) => [tab.id, tab.groupId] as const)));
   const targetGroups = tabIds.map((id) => groupOfTab.get(id) ?? NO_GROUP);
   const count = tabIds.length;
 
@@ -390,30 +391,30 @@ function buildTabMenu(tabIds: readonly number[], windowId: number, row: HTMLElem
   const showWindow = snapshot.windows.length > 1;
 
   return [
-    ...(count > 1 ? [{ header: `${count} 個のタブ` }] : []),
-    { label: 'タブを複製', action: () => run(() => duplicateTabs(tabIds)) },
+    ...(count > 1 ? [{ header: t('menuTabCount', count) }] : []),
+    { label: t('duplicateTabs'), action: () => run(() => duplicateTabs(tabIds)) },
     'separator',
-    { label: '新しいグループを作成', action: () => run(() => groupIntoNew(tabIds, windowId)) },
+    { label: t('newGroup'), action: () => run(() => groupIntoNew(tabIds, windowId)) },
     {
-      label: 'グループに追加',
+      label: t('addToGroup'),
       disabled: groups.length === 0,
       submenu: groups.map((group) => ({
-        label: group.title || '名前のないグループ',
+        label: group.title || t('unnamedGroup'),
         swatch: `var(--g-${group.color})`,
-        hint: showWindow ? `ウィンドウ ${windowNumber.get(group.windowId) ?? '?'}` : undefined,
+        hint: showWindow ? t('windowName', windowNumber.get(group.windowId) ?? '?') : undefined,
         // Nothing to do when every tab is already in this group.
         disabled: targetGroups.every((id) => id === group.id),
         action: () => run(() => addToGroup(tabIds, group.id)),
       })),
     },
     {
-      label: 'グループから外す',
+      label: t('removeFromGroup'),
       disabled: targetGroups.every((id) => id === NO_GROUP),
       action: () => run(() => ungroupTabs(tabIds)),
     },
     'separator',
     {
-      label: count > 1 ? `${count} 個のタブを閉じる` : 'タブを閉じる',
+      label: count > 1 ? t('closeTabs', count) : t('closeTab'),
       danger: true,
       action: () => closeTargets(row.isConnected ? row : rowOfTab(Number(row.dataset.tabId))),
     },
@@ -421,26 +422,26 @@ function buildTabMenu(tabIds: readonly number[], windowId: number, row: HTMLElem
 }
 
 /** Chrome's tab group colors, in the order its own color picker uses. */
-const GROUP_COLORS: readonly { color: GroupColor; label: string }[] = [
-  { color: 'grey', label: 'グレー' },
-  { color: 'blue', label: '青' },
-  { color: 'red', label: '赤' },
-  { color: 'yellow', label: '黄' },
-  { color: 'green', label: '緑' },
-  { color: 'pink', label: 'ピンク' },
-  { color: 'purple', label: '紫' },
-  { color: 'cyan', label: 'シアン' },
-  { color: 'orange', label: 'オレンジ' },
+const GROUP_COLORS: readonly { color: GroupColor; label: MessageKey }[] = [
+  { color: 'grey', label: 'colorGrey' },
+  { color: 'blue', label: 'colorBlue' },
+  { color: 'red', label: 'colorRed' },
+  { color: 'yellow', label: 'colorYellow' },
+  { color: 'green', label: 'colorGreen' },
+  { color: 'pink', label: 'colorPink' },
+  { color: 'purple', label: 'colorPurple' },
+  { color: 'cyan', label: 'colorCyan' },
+  { color: 'orange', label: 'colorOrange' },
 ];
 
 function buildGroupMenu(groupId: number): MenuEntry[] {
   const current = state.snapshot?.groups.get(groupId)?.color;
   return [
-    { label: '名前を変更', hint: 'F2', action: () => startRename(groupId) },
+    { label: t('renameGroup'), hint: 'F2', action: () => startRename(groupId) },
     {
-      label: '色を変更',
+      label: t('changeColor'),
       submenu: GROUP_COLORS.map(({ color, label }) => ({
-        label,
+        label: t(label),
         swatch: `var(--g-${color})`,
         hint: color === current ? '✓' : undefined,
         disabled: color === current,
@@ -448,7 +449,7 @@ function buildGroupMenu(groupId: number): MenuEntry[] {
       })),
     },
     'separator',
-    { label: 'グループを解除', action: () => run(() => dissolveGroup(groupId)) },
+    { label: t('ungroup'), action: () => run(() => dissolveGroup(groupId)) },
   ];
 }
 
@@ -506,8 +507,8 @@ function startRename(groupId: number): void {
   input.type = 'text';
   input.className = 'group-title-input';
   input.value = state.snapshot?.groups.get(groupId)?.title ?? '';
-  input.placeholder = 'グループ名';
-  input.setAttribute('aria-label', 'グループ名');
+  input.placeholder = t('groupName');
+  input.setAttribute('aria-label', t('groupName'));
   input.spellcheck = false;
 
   // While editing, a re-render would throw the field away; hold renders until done.
@@ -526,7 +527,7 @@ function startRename(groupId: number): void {
       run(() => renameGroup(groupId, title));
     }
     input.replaceWith(titleEl);
-    if (save) titleEl.textContent = title || '名前のないグループ';
+    if (save) titleEl.textContent = title || t('unnamedGroup');
     if (state.renderPending) render();
     groupHeaderOf(groupId)?.focus({ preventScroll: true });
   };

@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "sidetab",
-  "description": "全ウィンドウのタブをサイドパネルに集約して並べ替える",
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
   "version": "0.1.0",
   "minimum_chrome_version": "123",
   "permissions": ["sidePanel", "tabs", "tabGroups", "storage", "favicon"],
@@ -17,7 +18,7 @@
     "open_in_tab": false
   },
   "action": {
-    "default_title": "sidetab を開く",
+    "default_title": "__MSG_actionTitle__",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
