@@ -1,0 +1,146 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px/1.5 system-ui,
+    'Segoe UI',
+    'Yu Gothic UI',
+    'Hiragino Sans',
+    sans-serif;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.options {
+  max-width: 560px;
+  padding: 16px 20px 20px;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+fieldset {
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+}
+
+legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.hint {
+  margin: -2px 0 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+/* Segmented radio buttons */
+.choices {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.choices label + label {
+  border-left: 1px solid var(--border);
+}
+
+.choices input,
+.swatches input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choices span {
+  display: block;
+  padding: 6px 14px;
+}
+
+.choices label:hover span {
+  background: var(--bg-hover);
+}
+
+.choices input:checked + span {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.choices input:focus-visible + span,
+.swatches input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Color swatches */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.swatches label {
+  position: relative;
+  cursor: pointer;
+}
+
+.swatches span {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--swatch);
+  font-size: 0; /* label text stays for screen readers via the title */
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.swatches input:checked + span {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--swatch);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.saved {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+#reset {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  cursor: pointer;
+}
+
+#reset:hover {
+  background: var(--bg-hover);
+}

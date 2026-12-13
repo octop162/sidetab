@@ -1,0 +1,50 @@
+/*
+ * Shared design tokens. light-dark() picks a value from color-scheme, which
+ * follows the OS by default and is pinned by [data-theme] (see appearance.ts).
+ * Pages load this before their first paint, so there is no flash of the wrong theme.
+ */
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#1a73e8, #8ab4f8);
+  --bg: light-dark(#ffffff, #1f2023);
+  --bg-raised: light-dark(#f6f7f9, #27292d);
+  --bg-hover: light-dark(#eef0f3, #303236);
+  --bg-active: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  --fg: light-dark(#1f2328, #e6e7e9);
+  --fg-muted: light-dark(#6b7280, #9aa0a6);
+  --border: light-dark(#e2e5ea, #3a3c40);
+  --danger: light-dark(#d93025, #f28b82);
+
+  --g-grey: light-dark(#5f6368, #dadce0);
+  --g-blue: light-dark(#1a73e8, #8ab4f8);
+  --g-red: light-dark(#d93025, #f28b82);
+  --g-yellow: light-dark(#e8a400, #fdd663);
+  --g-green: light-dark(#1e8e3e, #81c995);
+  --g-pink: light-dark(#d01884, #ff8bcb);
+  --g-purple: light-dark(#a142f4, #c58af9);
+  --g-cyan: light-dark(#007b83, #78d9ec);
+  --g-orange: light-dark(#fa903e, #fcad70);
+
+  /* Density */
+  --font-size: 13px;
+  --row-height: 28px;
+  --row-gap: 8px;
+  --favicon-size: 16px;
+  --header-pad-y: 6px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-density='compact'] {
+  --font-size: 12px;
+  --row-height: 22px;
+  --row-gap: 6px;
+  --favicon-size: 14px;
+  --header-pad-y: 3px;
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sidetab の設定</title>
+  </head>
+  <body>
+    <main class="options">
+      <h1>表示の設定</h1>
+
+      <fieldset>
+        <legend>テーマ</legend>
+        <div id="theme" class="choices"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>アクセントカラー</legend>
+        <p class="hint">選択中のタブ、アクティブなタブ、ボタンなどの強調色です。</p>
+        <div id="accent" class="swatches"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>表示密度</legend>
+        <p class="hint">コンパクトにすると行の高さと文字が小さくなり、一度に多くのタブが見えます。</p>
+        <div id="density" class="choices"></div>
+      </fieldset>
+
+      <div class="footer">
+        <span id="saved" class="saved" aria-live="polite"></span>
+        <button id="reset" type="button">初期設定に戻す</button>
+      </div>
+    </main>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>
