@@ -2,6 +2,11 @@
 
 Chrome のサイドパネルに、すべてのウィンドウのタブをまとめて表示・並べ替えする拡張機能です。Chrome 123 以上で動きます。表示は英語と日本語に対応しています（Chrome の表示言語に従い、それ以外の言語では英語）。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sidetab-store-assets/screenshot-ja-dark.png" />
+  <img src="sidetab-store-assets/screenshot-ja-light.png" alt="sidetab のサイドパネル: 2 つのウィンドウのタブを、色付きのタブグループやピン留めタブと一緒に一覧表示している" />
+</picture>
+
 ## できること
 
 - ウィンドウごとの見出しの下に、全ウィンドウのタブを一覧表示（見出しをクリックで折りたたみ）
