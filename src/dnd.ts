@@ -1,25 +1,44 @@
 import type { DropTarget } from './actions';
+import { t } from './i18n';
 
-/** Custom type so other sidetab panels (in other windows) recognise the drag. */
+/** Custom type so other sidetab panels (in other windows) recognise the drag. Its data: tab ids, comma-separated. */
 const MIME = 'application/x-sidetab-tab';
 /**
- * Data values are hidden during dragover, but type names are not, so the
- * source window travels in a type name of its own.
+ * Data values are hidden during dragover, but type names are not, so each
+ * window the tabs come from travels in a type name of its own.
  */
 const FROM_WINDOW_PREFIX = 'application/x-sidetab-from-';
+/** Body class while a sidetab drag is over this panel: it shows the new window drop zone. */
+const DRAG_OVER_CLASS = 'tab-drag';
 
-function sourceWindowOf(dt: DataTransfer): number | null {
-  const type = dt.types.find((t) => t.startsWith(FROM_WINDOW_PREFIX));
-  return type ? Number(type.slice(FROM_WINDOW_PREFIX.length)) : null;
+function sourceWindowsOf(dt: DataTransfer): Set<number> {
+  return new Set(
+    dt.types
+      .filter((type) => type.startsWith(FROM_WINDOW_PREFIX))
+      .map((type) => Number(type.slice(FROM_WINDOW_PREFIX.length))),
+  );
 }
+
+const isTabDrag = (dt: DataTransfer | null): dt is DataTransfer => !!dt?.types.includes(MIME);
 
 const INDICATOR_CLASSES = ['drop-before', 'drop-after', 'drop-into'] as const;
 
+/** What a drag carries: the tabs in order, their URLs (for drops outside sidetab) and their windows. */
+export interface DragPayload {
+  tabIds: number[];
+  urls: string[];
+  windowIds: number[];
+}
+
 export interface DndOptions {
   root: HTMLElement;
+  /** Drop area that moves the tabs into a new window; shown only while tabs are dragged over the panel. */
+  newWindowZone: HTMLElement;
   /** True in tab order: rows and group headers accept drops. Otherwise only windows do. */
   canDropOnRows: () => boolean;
-  onDrop: (tabId: number, target: DropTarget) => void;
+  /** The tabs a drag from `row` carries. */
+  payloadFor: (row: HTMLElement) => DragPayload;
+  onDrop: (tabIds: number[], target: DropTarget) => void;
   onDraggingChange: (dragging: boolean) => void;
 }
 
@@ -29,7 +48,25 @@ interface Hit {
   indicator: (typeof INDICATOR_CLASSES)[number];
 }
 
-export function setupDnd({ root, canDropOnRows, onDrop, onDraggingChange }: DndOptions): void {
+/** A small "N tabs" label to drag instead of the one row under the pointer. */
+function setCountImage(dt: DataTransfer, count: number): void {
+  const badge = document.createElement('div');
+  badge.className = 'drag-badge';
+  badge.textContent = t('menuTabCount', count);
+  document.body.append(badge);
+  dt.setDragImage(badge, 12, 12);
+  // The image is captured during dragstart; the element is no longer needed after.
+  setTimeout(() => badge.remove(), 0);
+}
+
+export function setupDnd({
+  root,
+  newWindowZone,
+  canDropOnRows,
+  payloadFor,
+  onDrop,
+  onDraggingChange,
+}: DndOptions): void {
   let marked: HTMLElement | null = null;
 
   const clearIndicator = () => {
@@ -44,9 +81,19 @@ export function setupDnd({ root, canDropOnRows, onDrop, onDraggingChange }: DndO
     marked.classList.add(hit.indicator);
   };
 
+  const endDragOver = () => {
+    clearIndicator();
+    document.body.classList.remove(DRAG_OVER_CLASS);
+  };
+
   const hitTest = (event: DragEvent): Hit | null => {
     const node = event.target instanceof Element ? event.target : null;
     if (!node) return null;
+
+    if (newWindowZone.contains(node)) {
+      return { target: { kind: 'newWindow' }, element: newWindowZone, indicator: 'drop-into' };
+    }
+    if (!root.contains(node)) return null;
 
     if (canDropOnRows()) {
       const row = node.closest<HTMLElement>('.tab');
@@ -79,34 +126,42 @@ export function setupDnd({ root, canDropOnRows, onDrop, onDraggingChange }: DndO
     }
 
     // Sorted view: positions are not meaningful, so a drop anywhere on another
-    // window moves the tab to the end of that window.
+    // window moves the tabs to the end of that window.
     const section = node.closest<HTMLElement>('section.window');
     if (!section) return null;
-    if (event.dataTransfer && sourceWindowOf(event.dataTransfer) === Number(section.dataset.windowId)) return null;
-    return {
-      target: { kind: 'window', windowId: Number(section.dataset.windowId) },
-      element: section,
-      indicator: 'drop-into',
-    };
+    const windowId = Number(section.dataset.windowId);
+    if (event.dataTransfer) {
+      const from = sourceWindowsOf(event.dataTransfer);
+      if (from.size === 1 && from.has(windowId)) return null;
+    }
+    return { target: { kind: 'window', windowId }, element: section, indicator: 'drop-into' };
   };
 
   root.addEventListener('dragstart', (event) => {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>('.tab') : null;
     if (!row || !event.dataTransfer) return;
-    const url = row.dataset.url ?? '';
-    event.dataTransfer.setData(MIME, row.dataset.tabId ?? '');
-    event.dataTransfer.setData(`${FROM_WINDOW_PREFIX}${row.dataset.windowId ?? ''}`, '');
-    if (url) {
-      event.dataTransfer.setData('text/uri-list', url);
-      event.dataTransfer.setData('text/plain', url);
+    const { tabIds, urls, windowIds } = payloadFor(row);
+    const dt = event.dataTransfer;
+    dt.setData(MIME, tabIds.join(','));
+    for (const windowId of windowIds) dt.setData(`${FROM_WINDOW_PREFIX}${windowId}`, '');
+    if (urls.length > 0) {
+      dt.setData('text/uri-list', urls.join('\r\n'));
+      dt.setData('text/plain', urls.join('\n'));
     }
-    event.dataTransfer.effectAllowed = 'move';
-    row.classList.add('dragging');
+    dt.effectAllowed = 'move';
+    if (tabIds.length > 1) setCountImage(dt, tabIds.length);
+    for (const id of tabIds) root.querySelector(`.tab[data-tab-id="${id}"]`)?.classList.add('dragging');
     onDraggingChange(true);
   });
 
-  root.addEventListener('dragover', (event) => {
-    if (!event.dataTransfer?.types.includes(MIME)) return;
+  // The drop zone lies outside the list, and drags come in from other panels too,
+  // so watch the whole page.
+  document.addEventListener('dragenter', (event) => {
+    if (isTabDrag(event.dataTransfer)) document.body.classList.add(DRAG_OVER_CLASS);
+  });
+
+  document.addEventListener('dragover', (event) => {
+    if (!isTabDrag(event.dataTransfer)) return;
     const hit = hitTest(event);
     if (!hit) {
       clearIndicator();
@@ -117,24 +172,27 @@ export function setupDnd({ root, canDropOnRows, onDrop, onDraggingChange }: DndO
     showIndicator(hit);
   });
 
-  root.addEventListener('dragleave', (event) => {
-    const next = event.relatedTarget;
-    if (!(next instanceof Node) || !root.contains(next)) clearIndicator();
+  document.addEventListener('dragleave', (event) => {
+    // No related target: the drag left the panel.
+    if (!(event.relatedTarget instanceof Node)) endDragOver();
   });
 
-  root.addEventListener('drop', (event) => {
+  document.addEventListener('drop', (event) => {
     const raw = event.dataTransfer?.getData(MIME);
     const hit = hitTest(event);
-    clearIndicator();
+    endDragOver();
     if (!raw || !hit) return;
     event.preventDefault();
-    const tabId = Number(raw);
-    if (Number.isInteger(tabId)) onDrop(tabId, hit.target);
+    const tabIds = raw
+      .split(',')
+      .map(Number)
+      .filter((id) => Number.isInteger(id));
+    if (tabIds.length > 0) onDrop(tabIds, hit.target);
   });
 
-  root.addEventListener('dragend', (event) => {
-    clearIndicator();
-    if (event.target instanceof Element) event.target.classList.remove('dragging');
+  root.addEventListener('dragend', () => {
+    endDragOver();
+    for (const row of root.querySelectorAll('.tab.dragging')) row.classList.remove('dragging');
     onDraggingChange(false);
   });
 }

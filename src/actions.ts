@@ -122,7 +122,8 @@ export async function applySortToTabStrip(key: SortKey): Promise<void> {
 export type DropTarget =
   | { kind: 'tab'; tabId: number; position: 'before' | 'after' }
   | { kind: 'group'; groupId: number }
-  | { kind: 'window'; windowId: number };
+  | { kind: 'window'; windowId: number }
+  | { kind: 'newWindow' };
 
 async function setGroup(tabId: number, groupId: number): Promise<void> {
   const tab = await chrome.tabs.get(tabId);
@@ -134,40 +135,65 @@ async function setGroup(tabId: number, groupId: number): Promise<void> {
   }
 }
 
-/** Move a tab to where it was dropped in the side panel, across windows if needed. */
-export async function moveTabTo(tabId: number, target: DropTarget): Promise<void> {
-  switch (target.kind) {
-    case 'window': {
-      await chrome.tabs.move(tabId, { windowId: target.windowId, index: -1 });
-      await setGroup(tabId, NO_GROUP);
-      return;
-    }
-    case 'group': {
-      const group = await chrome.tabGroups.get(target.groupId);
-      const tab = await chrome.tabs.get(tabId);
-      if (tab.pinned) await chrome.tabs.update(tabId, { pinned: false });
-      if (tab.windowId !== group.windowId) {
-        await chrome.tabs.move(tabId, { windowId: group.windowId, index: -1 });
-      }
-      await setGroup(tabId, target.groupId);
-      return;
-    }
-    case 'tab': {
-      if (target.tabId === tabId) return;
-      // Dropping among pinned tabs pins the tab, and the other way round.
-      const ref = await chrome.tabs.get(target.tabId);
-      const src = await chrome.tabs.get(tabId);
-      if (src.pinned !== ref.pinned) await chrome.tabs.update(tabId, { pinned: ref.pinned });
+/** Move the tabs, in this order, to the end of `windowId`, out of any group. */
+export async function moveToWindow(tabIds: readonly number[], windowId: number): Promise<void> {
+  if (tabIds.length === 0) return;
+  await chrome.tabs.move([...tabIds], { windowId, index: -1 });
+  await ungroupTabs(tabIds);
+}
 
-      // Pinning can shift indices, so read both tabs again.
-      const [moving, anchor] = await Promise.all([chrome.tabs.get(tabId), chrome.tabs.get(target.tabId)]);
-      let index = target.position === 'before' ? anchor.index : anchor.index + 1;
-      // Within one window, the index Chrome expects is the position after removal.
-      if (moving.windowId === anchor.windowId && moving.index < index) index -= 1;
-      if (moving.windowId !== anchor.windowId || moving.index !== index) {
-        await chrome.tabs.move(tabId, { windowId: anchor.windowId, index });
+/** Open a new window holding the tabs, in this order. */
+export async function moveToNewWindow(tabIds: readonly number[]): Promise<void> {
+  const [first, ...rest] = tabIds;
+  if (first === undefined) return;
+  const win = await chrome.windows.create({ tabId: first });
+  const windowId = win?.id;
+  if (windowId === undefined) return;
+  if (rest.length > 0) await chrome.tabs.move(rest, { windowId, index: -1 });
+  await ungroupTabs(tabIds);
+}
+
+/** Move one tab next to another, taking on its pinning and group. */
+async function moveBeside(tabId: number, refId: number, position: 'before' | 'after'): Promise<void> {
+  // Dropping among pinned tabs pins the tab, and the other way round.
+  const ref = await chrome.tabs.get(refId);
+  const src = await chrome.tabs.get(tabId);
+  if (src.pinned !== ref.pinned) await chrome.tabs.update(tabId, { pinned: ref.pinned });
+
+  // Pinning can shift indices, so read both tabs again.
+  const [moving, anchor] = await Promise.all([chrome.tabs.get(tabId), chrome.tabs.get(refId)]);
+  let index = position === 'before' ? anchor.index : anchor.index + 1;
+  // Within one window, the index Chrome expects is the position after removal.
+  if (moving.windowId === anchor.windowId && moving.index < index) index -= 1;
+  if (moving.windowId !== anchor.windowId || moving.index !== index) {
+    await chrome.tabs.move(tabId, { windowId: anchor.windowId, index });
+  }
+  await setGroup(tabId, anchor.groupId ?? NO_GROUP);
+}
+
+/** Move tabs to where they were dropped in the side panel, across windows if needed. */
+export async function moveTabsTo(tabIds: readonly number[], target: DropTarget): Promise<void> {
+  switch (target.kind) {
+    case 'window':
+      await moveToWindow(tabIds, target.windowId);
+      return;
+    case 'newWindow':
+      await moveToNewWindow(tabIds);
+      return;
+    case 'group':
+      await addToGroup(tabIds, target.groupId);
+      return;
+    case 'tab': {
+      // Dropping the tabs next to one of themselves leaves them where they are.
+      if (tabIds.includes(target.tabId)) return;
+      // The first tab goes next to the drop target, each next one after the one before,
+      // so the tabs end up side by side in their order.
+      let ref: { tabId: number; position: 'before' | 'after' } = target;
+      for (const tabId of tabIds) {
+        // oxlint-disable-next-line no-await-in-loop
+        await moveBeside(tabId, ref.tabId, ref.position);
+        ref = { tabId, position: 'after' };
       }
-      await setGroup(tabId, anchor.groupId ?? NO_GROUP);
       return;
     }
   }

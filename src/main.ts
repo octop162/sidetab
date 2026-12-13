@@ -9,21 +9,31 @@ import {
   dissolveGroup,
   duplicateTabs,
   groupIntoNew,
-  moveTabTo,
+  moveTabsTo,
+  moveToNewWindow,
+  moveToWindow,
   renameGroup,
   setGroupCollapsed,
   setGroupColor,
   ungroupTabs,
 } from './actions';
 import { openMenu, type MenuEntry } from './contextmenu';
-import { setupDnd } from './dnd';
+import { setupDnd, type DragPayload } from './dnd';
 import { renderList, type ViewModel, type WindowView } from './render';
 import { byId } from './dom';
 import { localizePage, t, tn, type MessageKey } from './i18n';
 import { Selection } from './selection';
 import { filterSegments, segmentTabs, sortSegments } from './sort';
 import { fetchSnapshot, subscribe } from './store';
-import { NO_GROUP, SORT_KEYS, type GroupColor, type GroupItem, type Snapshot, type SortKey } from './types';
+import {
+  NO_GROUP,
+  SORT_KEYS,
+  type GroupColor,
+  type GroupItem,
+  type Snapshot,
+  type SortKey,
+  type TabItem,
+} from './types';
 
 const SORT_LABELS: Record<SortKey, MessageKey> = {
   index: 'sortIndex',
@@ -55,6 +65,7 @@ const selectionCountEl = byId('selection-count', HTMLElement);
 const selCopyEl = byId('sel-copy', HTMLButtonElement);
 const selCloseEl = byId('sel-close', HTMLButtonElement);
 const selClearEl = byId('sel-clear', HTMLButtonElement);
+const newWindowZoneEl = byId('new-window-zone', HTMLElement);
 
 const state = {
   snapshot: null as Snapshot | null,
@@ -318,11 +329,18 @@ function closeTargets(row: HTMLElement | null): void {
   run(() => closeTabs(ids));
 }
 
+/** The tabs of `ids` that are still open, in that order. */
+function tabsOf(ids: readonly number[]): TabItem[] {
+  const tabOf = new Map(state.snapshot?.windows.flatMap((w) => w.tabs.map((tab) => [tab.id, tab] as const)));
+  return ids.flatMap((id) => tabOf.get(id) ?? []);
+}
+
 function copyTargets(row: HTMLElement | null): void {
   const ids = targetIds(row);
-  if (ids.length === 0 || !state.snapshot) return;
-  const urlOf = new Map(state.snapshot.windows.flatMap((w) => w.tabs.map((tab) => [tab.id, tab.url] as const)));
-  const urls = ids.map((id) => urlOf.get(id)).filter((url): url is string => !!url);
+  if (ids.length === 0) return;
+  const urls = tabsOf(ids)
+    .map((tab) => tab.url)
+    .filter((url) => url !== '');
   run(async () => {
     await navigator.clipboard.writeText(urls.join('\n'));
     showStatus(tn('urlsCopied', urls.length));
@@ -389,6 +407,8 @@ function buildTabMenu(tabIds: readonly number[], windowId: number, row: HTMLElem
     }
   }
   const showWindow = snapshot.windows.length > 1;
+  const targetTabs = tabsOf(tabIds);
+  const targetWindows = new Set(targetTabs.map((tab) => tab.windowId));
 
   return [
     ...(count > 1 ? [{ header: t('menuTabCount', count) }] : []),
@@ -411,6 +431,28 @@ function buildTabMenu(tabIds: readonly number[], windowId: number, row: HTMLElem
       label: t('removeFromGroup'),
       disabled: targetGroups.every((id) => id === NO_GROUP),
       action: () => run(() => ungroupTabs(tabIds)),
+    },
+    'separator',
+    {
+      label: t('moveToWindow'),
+      submenu: [
+        { label: t('newWindow'), action: () => run(() => moveToNewWindow(tabIds)) },
+        'separator',
+        ...snapshot.windows.map((win, i) => ({
+          label: t('windowName', i + 1),
+          hint: win.id === state.currentWindowId ? t('thisWindow') : undefined,
+          // Nothing to do when every tab is already there.
+          disabled: targetWindows.size === 1 && targetWindows.has(win.id),
+          // Tabs already in the window stay where they are.
+          action: () =>
+            run(() =>
+              moveToWindow(
+                targetTabs.filter((tab) => tab.windowId !== win.id).map((tab) => tab.id),
+                win.id,
+              ),
+            ),
+        })),
+      ],
     },
     'separator',
     {
@@ -662,10 +704,24 @@ window.addEventListener('pointerup', releasePress);
 window.addEventListener('pointercancel', releasePress);
 window.addEventListener('blur', releasePress);
 
+/** A drag from a selected row carries the whole selection; from any other row, that row only. */
+function dragPayload(row: HTMLElement): DragPayload {
+  const tabId = Number(row.dataset.tabId);
+  const ids = state.selection.has(tabId) ? state.selection.inOrder(state.order) : [tabId];
+  const tabs = tabsOf(ids);
+  return {
+    tabIds: tabs.map((tab) => tab.id),
+    urls: tabs.map((tab) => tab.url).filter((url) => url !== ''),
+    windowIds: [...new Set(tabs.map((tab) => tab.windowId))],
+  };
+}
+
 setupDnd({
   root: listEl,
+  newWindowZone: newWindowZoneEl,
   canDropOnRows: () => state.sortKey === 'index',
-  onDrop: (tabId, target) => run(() => moveTabTo(tabId, target)),
+  payloadFor: dragPayload,
+  onDrop: (tabIds, target) => run(() => moveTabsTo(tabIds, target)),
   onDraggingChange: (dragging) => {
     state.dragging = dragging;
     if (!dragging && state.renderPending) render();

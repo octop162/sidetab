@@ -111,13 +111,25 @@ function place(el: HTMLElement, x: number, y: number): void {
   el.style.top = `${top}px`;
 }
 
-/** A submenu opens to the right of its item, else to the left, else overlapping (narrow panels). */
+/** How far a submenu that drops below its item is indented, so it reads as nested. */
+const DROP_INDENT = 16;
+
+/**
+ * A submenu opens to the right of its item, else to the left. In a panel too
+ * narrow for either, it drops below the item (above, near the bottom edge),
+ * so the item stays visible instead of being covered.
+ */
 function placeBeside(el: HTMLElement, item: DOMRect): void {
   const { width, height } = el.getBoundingClientRect();
+  const clampTop = (top: number) => Math.max(EDGE, Math.min(top, innerHeight - height - EDGE));
+
   let left = item.right - EDGE;
+  let top = clampTop(item.top - EDGE);
   if (left + width > innerWidth - EDGE) left = item.left - width + EDGE;
-  if (left < EDGE) left = Math.max(EDGE, innerWidth - width - EDGE);
-  const top = Math.max(EDGE, Math.min(item.top - EDGE, innerHeight - height - EDGE));
+  if (left < EDGE) {
+    left = Math.max(EDGE, Math.min(item.left + DROP_INDENT, innerWidth - width - EDGE));
+    top = item.bottom + height <= innerHeight - EDGE ? item.bottom : clampTop(item.top - height);
+  }
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
 }

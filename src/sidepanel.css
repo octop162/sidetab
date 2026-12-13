@@ -456,6 +456,40 @@ section.window.drop-into {
   background: var(--bg-active);
 }
 
+/* Shown only while tabs are dragged over the panel. */
+.new-window-zone {
+  display: none;
+  margin: 4px 8px;
+  padding: 10px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+body.tab-drag .new-window-zone {
+  display: block;
+}
+
+.new-window-zone.drop-into {
+  border-color: transparent;
+  background: var(--bg-active);
+  color: var(--fg);
+}
+
+/* Drag image for several tabs; built off screen and removed right after dragstart. */
+.drag-badge {
+  position: fixed;
+  top: -100px;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ---------- footer & status ---------- */
 
 .footer {
