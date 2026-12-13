@@ -35,6 +35,7 @@ Chrome のサイドパネルに、すべてのウィンドウのタブをまと�
 ```sh
 npm install
 npm run build      # dist/ に出力
+npm run zip        # ビルドして sidetab-<version>.zip を作る（ウェブストア用）
 npm run dev        # 変更を監視して dist/ を再ビルド
 npm test           # 単体テスト（Vitest）
 npm run typecheck
@@ -69,3 +70,4 @@ npm run check      # 型チェック・lint・整形チェック・テストを�
 | `options.html` / `src/options.ts`     | 設定ページ                                           |
 | `public/_locales/*/messages.json`     | 表示文字列の翻訳（en / ja）                          |
 | `src/i18n.ts`                         | 翻訳の取得（`t` / `tn`）と HTML の翻訳               |
+| `scripts/zip.ts`                      | `dist/` を配布用の zip にまとめる                    |

@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite build --watch --mode development",
     "build": "vite build",
+    "zip": "npm run build && node scripts/zip.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p scripts",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --fix",
     "format": "oxfmt",

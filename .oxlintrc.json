@@ -59,7 +59,7 @@
       }
     },
     {
-      "files": ["vite.config.ts"],
+      "files": ["vite.config.ts", "scripts/**"],
       "env": {
         "node": true,
         "browser": false
