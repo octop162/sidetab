@@ -86,7 +86,7 @@ const state = {
   /** Increments per fetch so a slow, stale fetch never overwrites a newer one. */
   fetchSeq: 0,
   selection: new Selection(),
-  /** Every listed tab id in display order, rows in collapsed sections included. */
+  /** Tab ids of the rows shown, in display order (rows in collapsed windows or groups are not shown). */
   order: [] as number[],
 };
 
@@ -152,8 +152,9 @@ function render(): void {
   const vm = buildViewModel(state.snapshot);
   renderList(listEl, vm);
 
-  // Tabs that closed or that the search hides drop out of the selection.
-  state.order = vm.windows.flatMap((w) => w.segments.flatMap((seg) => seg.tabs.map((tab) => tab.id)));
+  // Tabs that closed, that the search hides or that sit in a collapsed window or group
+  // drop out of the selection, so that nothing unseen gets closed or moved.
+  state.order = rowIdsShown();
   state.selection.prune(new Set(state.order));
   applySelection();
 
@@ -316,7 +317,8 @@ function closeTargets(row: HTMLElement | null): void {
   // Keep the keyboard focus on the nearest row that stays open.
   const closing = new Set(ids);
   const rows = rowsShown();
-  const from = row ? rows.indexOf(row) : -1;
+  // Without a row (the footer button), start from the first closing row instead of the top.
+  const from = row ? rows.indexOf(row) : rows.findIndex((r) => closing.has(Number(r.dataset.tabId)));
   const next =
     rows.slice(from + 1).find((r) => !closing.has(Number(r.dataset.tabId))) ??
     rows

@@ -155,19 +155,23 @@ export async function moveToNewWindow(tabIds: readonly number[]): Promise<void> 
 
 /** Move one tab next to another, taking on its pinning and group. */
 async function moveBeside(tabId: number, refId: number, position: 'before' | 'after'): Promise<void> {
-  // Dropping among pinned tabs pins the tab, and the other way round.
   const ref = await chrome.tabs.get(refId);
-  const src = await chrome.tabs.get(tabId);
+  let src = await chrome.tabs.get(tabId);
+  // Bring a tab from another window over first, then pin or unpin it there: moving
+  // between windows may not keep the pinning, and would clamp a pinned spot.
+  if (src.windowId !== ref.windowId) {
+    await chrome.tabs.move(tabId, { windowId: ref.windowId, index: -1 });
+    src = await chrome.tabs.get(tabId);
+  }
+  // Dropping among pinned tabs pins the tab, and the other way round.
   if (src.pinned !== ref.pinned) await chrome.tabs.update(tabId, { pinned: ref.pinned });
 
-  // Pinning can shift indices, so read both tabs again.
+  // Moving and pinning shift indices, so read both tabs again. They share a window now.
   const [moving, anchor] = await Promise.all([chrome.tabs.get(tabId), chrome.tabs.get(refId)]);
   let index = position === 'before' ? anchor.index : anchor.index + 1;
-  // Within one window, the index Chrome expects is the position after removal.
-  if (moving.windowId === anchor.windowId && moving.index < index) index -= 1;
-  if (moving.windowId !== anchor.windowId || moving.index !== index) {
-    await chrome.tabs.move(tabId, { windowId: anchor.windowId, index });
-  }
+  // The index Chrome expects is the position after removal.
+  if (moving.index < index) index -= 1;
+  if (moving.index !== index) await chrome.tabs.move(tabId, { index });
   await setGroup(tabId, anchor.groupId ?? NO_GROUP);
 }
 
